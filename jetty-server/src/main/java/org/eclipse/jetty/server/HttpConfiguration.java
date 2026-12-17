@@ -76,6 +76,7 @@ public class HttpConfiguration implements Dumpable
     private CookieCompliance _responseCookieCompliance = CookieCompliance.RFC6265;
     private MultiPartFormDataCompliance _multiPartCompliance = MultiPartFormDataCompliance.LEGACY; // TODO change default in jetty-10
     private boolean _notifyRemoteAsyncErrors = true;
+    private boolean _mismatchedAuthorityAllowed = false;
 
     /**
      * <p>An interface that allows a request object to be customized 
@@ -139,6 +140,7 @@ public class HttpConfiguration implements Dumpable
         _requestCookieCompliance =config._requestCookieCompliance;
         _responseCookieCompliance =config._responseCookieCompliance;
         _notifyRemoteAsyncErrors=config._notifyRemoteAsyncErrors;
+        _mismatchedAuthorityAllowed=config._mismatchedAuthorityAllowed;
     }
     
     /**
@@ -620,6 +622,33 @@ public class HttpConfiguration implements Dumpable
     public boolean isNotifyRemoteAsyncErrors()
     {
         return _notifyRemoteAsyncErrors;
+    }
+
+    /**
+     * <p>Sets whether a request whose request-target carries an authority, either in
+     * absolute-form (eg {@code GET http://host:port/path HTTP/1.1}) or in authority-form
+     * (eg {@code CONNECT host:port HTTP/1.1}), is allowed when that authority does not
+     * match the {@code Host} header.</p>
+     * <p>Such a request is ambiguous, as this server and any intermediary that forwarded
+     * it may resolve it to different targets, so by default it is rejected with a
+     * {@code 400 Bad Request}.</p>
+     *
+     * @param allowed whether a request-target authority that does not match the {@code Host} header is allowed
+     * @see #isMismatchedAuthorityAllowed()
+     */
+    public void setMismatchedAuthorityAllowed(boolean allowed)
+    {
+        _mismatchedAuthorityAllowed = allowed;
+    }
+
+    /**
+     * @return whether a request-target authority that does not match the {@code Host} header is allowed
+     * @see #setMismatchedAuthorityAllowed(boolean)
+     */
+    @ManagedAttribute("Whether a request-target authority that does not match the Host header is allowed")
+    public boolean isMismatchedAuthorityAllowed()
+    {
+        return _mismatchedAuthorityAllowed;
     }
 
     @Override public String dump()

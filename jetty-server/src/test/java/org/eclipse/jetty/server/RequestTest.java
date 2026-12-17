@@ -64,6 +64,7 @@ import javax.servlet.http.Part;
 
 import org.eclipse.jetty.http.BadMessageException;
 import org.eclipse.jetty.http.HttpCompliance;
+import org.eclipse.jetty.http.HttpStatus;
 import org.eclipse.jetty.http.HttpTester;
 import org.eclipse.jetty.http.MimeTypes;
 import org.eclipse.jetty.server.LocalConnector.LocalEndPoint;
@@ -1196,7 +1197,7 @@ public class RequestTest
         results.clear();
         response=_connector.getResponse(
                 "GET http://myhost:8888/ HTTP/1.1\n"+
-                "Host: wrong:666\n"+
+                "Host: myhost:8888\n"+
                 "Connection: close\n"+
                 "\n");
         i=0;
@@ -1294,6 +1295,73 @@ public class RequestTest
         assertEquals("remote",results.get(i++));
         assertEquals("[::1]",results.get(i++));
         assertEquals("8888",results.get(i++));
+    }
+
+    @Test
+    public void testAbsoluteRequestURLSameAsHost() throws Exception
+    {
+        final ArrayList<String> results = new ArrayList<>();
+        _handler._checker = (req, resp) ->
+        {
+            results.add(req.getRequestURL().toString());
+            results.add(req.getServerName());
+            return true;
+        };
+
+        String response=_connector.getResponse(
+                "GET http://myhost:9999/ HTTP/1.1\n"+
+                "Host: myhost:9999\n"+
+                "Connection: close\n"+
+                "\n");
+        assertThat(response, containsString("200 OK"));
+        assertEquals("http://myhost:9999/",results.get(0));
+        assertEquals("myhost",results.get(1));
+    }
+
+    @Test
+    public void testAbsoluteRequestURLDifferentThanHost() throws Exception
+    {
+        // An absolute-form request-target that disagrees with the Host header is ambiguous.
+        _handler._checker = (req, resp) -> true;
+
+        String request =
+                "GET http://myhost:9999/ HTTP/1.1\r\n"+
+                "Host: otherhost:8888\r\n"+
+                "Connection: close\r\n"+
+                "\r\n";
+        HttpTester.Response response = HttpTester.parseResponse(_connector.getResponse(request));
+        assertEquals(HttpStatus.BAD_REQUEST_400, response.getStatus());
+        assertEquals("Authority!=Host", response.getReason());
+    }
+
+    @Test
+    public void testConnectRequestURLSameAsHost() throws Exception
+    {
+        _handler._checker = (req, resp) -> true;
+
+        String request =
+                "CONNECT myhost:9999 HTTP/1.1\r\n"+
+                "Host: myhost:9999\r\n"+
+                "\r\n";
+        // A successful CONNECT does not close the connection, so bound the wait.
+        HttpTester.Response response = HttpTester.parseResponse(_connector.getResponse(request,200,TimeUnit.MILLISECONDS));
+        assertEquals(HttpStatus.OK_200, response.getStatus());
+    }
+
+    @Test
+    public void testConnectRequestURLDifferentThanHost() throws Exception
+    {
+        // An authority-form request-target that disagrees with the Host header is ambiguous.
+        _handler._checker = (req, resp) -> true;
+
+        String request =
+                "CONNECT myhost:9999 HTTP/1.1\r\n"+
+                "Host: otherhost:8888\r\n"+
+                "Connection: close\r\n"+
+                "\r\n";
+        HttpTester.Response response = HttpTester.parseResponse(_connector.getResponse(request));
+        assertEquals(HttpStatus.BAD_REQUEST_400, response.getStatus());
+        assertEquals("Authority!=Host", response.getReason());
     }
 
     @Test
